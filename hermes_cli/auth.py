@@ -172,7 +172,7 @@ PROVIDER_REGISTRY: Dict[str, ProviderConfig] = {
         name="Arcee AI",
         auth_type="api_key",
         inference_base_url="https://api.arcee.ai/api/v1",
-        api_key_env_vars=("ARCEEAI_API_KEY", "OPENROUTER_API_KEY"),
+        api_key_env_vars=("ARCEEAI_API_KEY",),
         base_url_env_var="ARCEE_BASE_URL",
     ),
     "minimax": ProviderConfig(
@@ -2482,6 +2482,16 @@ def resolve_api_key_provider_credentials(provider_id: str) -> Dict[str, Any]:
     api_key = ""
     key_source = ""
     api_key, key_source = _resolve_api_key_provider_secret(provider_id, pconfig)
+
+    # Arcee OpenRouter fallback: if no direct ARCEEAI_API_KEY was found,
+    # fall back to the user's OpenRouter key (Arcee models are available on OR).
+    # This is NOT in api_key_env_vars so that status checks don't falsely
+    # report arcee as "configured" for every OpenRouter user.
+    if provider_id == "arcee" and not api_key:
+        or_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        if has_usable_secret(or_key):
+            api_key = or_key
+            key_source = "OPENROUTER_API_KEY"
 
     env_url = ""
     if pconfig.base_url_env_var:

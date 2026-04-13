@@ -53,7 +53,6 @@ class TestArceeProviderRegistry:
     def test_api_key_env_vars(self):
         assert PROVIDER_REGISTRY["arcee"].api_key_env_vars == (
             "ARCEEAI_API_KEY",
-            "OPENROUTER_API_KEY",
         )
 
     def test_base_url_env_var(self):
@@ -98,6 +97,13 @@ class TestArceeCredentials:
     def test_status_not_configured(self, monkeypatch):
         for key in ("ARCEEAI_API_KEY", "OPENROUTER_API_KEY"):
             monkeypatch.delenv(key, raising=False)
+        status = get_api_key_provider_status("arcee")
+        assert not status["configured"]
+
+    def test_status_not_configured_with_only_openrouter(self, monkeypatch):
+        """OpenRouter users should NOT see arcee as configured."""
+        monkeypatch.delenv("ARCEEAI_API_KEY", raising=False)
+        monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
         status = get_api_key_provider_status("arcee")
         assert not status["configured"]
 
@@ -248,7 +254,7 @@ class TestArceeProvidersModule:
         assert overlay.base_url_env_var == "ARCEE_BASE_URL"
         assert not overlay.is_aggregator
         assert "ARCEEAI_API_KEY" in overlay.extra_env_vars
-        assert "OPENROUTER_API_KEY" in overlay.extra_env_vars
+        assert "OPENROUTER_API_KEY" not in overlay.extra_env_vars
 
     def test_label(self):
         from hermes_cli.models import _PROVIDER_LABELS
@@ -261,11 +267,7 @@ class TestArceeProvidersModule:
 
 
 class TestArceeAuxiliary:
-    def test_aux_model(self):
+    def test_main_model_first_design(self):
+        """Arcee uses main-model-first — no entry in _API_KEY_PROVIDER_AUX_MODELS."""
         from agent.auxiliary_client import _API_KEY_PROVIDER_AUX_MODELS
-        assert _API_KEY_PROVIDER_AUX_MODELS["arcee"] == "trinity-mini"
-
-    def test_normalize_aux_provider_aliases(self):
-        from agent.auxiliary_client import _normalize_aux_provider
-        assert _normalize_aux_provider("arcee-ai") == "arcee"
-        assert _normalize_aux_provider("arceeai") == "arcee"
+        assert "arcee" not in _API_KEY_PROVIDER_AUX_MODELS
